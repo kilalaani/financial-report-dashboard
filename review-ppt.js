@@ -9,9 +9,6 @@
     templateFile=templateInput.files&&templateInput.files[0]||null;
     templateStatus.textContent=templateFile?'已选择模板：'+templateFile.name:'尚未选择模板';
   });
-  $id('reviewPptUseDefault').addEventListener('click',async()=>{
-    try{const r=await fetch('./2026年底复盘PPT模板.pptx');if(!r.ok)throw new Error('内置模板暂不可用，请选择本地模板文件');const b=await r.blob();templateFile=new File([b],'2026年底复盘PPT模板.pptx',{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});templateStatus.textContent='已载入内置模板：2026年底复盘PPT模板.pptx'}catch(e){templateStatus.textContent=e.message}
-  });
   const val=id=>String($id(id)?.value||'').trim();
   const esc=s=>String(s??'').replace(/&/g,'＆').replace(/</g,'＜').replace(/>/g,'＞');
   const money=x=>'￥'+(Number(x)||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -74,8 +71,7 @@
     const btn=$id('reviewPptGenerate');btn.disabled=true;status.textContent='正在整理报表数据并生成 PPT…';
     try{
       if(!window.JSZip)throw new Error('PPT 组件尚未加载，请刷新页面后重试。');
-      const s=summarize();let input=templateFile;
-      if(!input){const r=await fetch('./2026年底复盘PPT模板.pptx');if(!r.ok)throw new Error('请先上传 PPTX 模板，或点击“使用内置模板”。');input=await r.blob()}
+      const s=summarize();let input=templateFile;if(!input)throw new Error('请先选择本地 PPTX 模板文件。');
       const zip=await JSZip.loadAsync(input),map=contentMap(s),parser=new DOMParser(),serializer=new XMLSerializer();
       for(const [slideId,changes] of Object.entries(map)){
         const path='ppt/slides/slide'+slideId+'.xml',file=zip.file(path);if(!file)continue;
