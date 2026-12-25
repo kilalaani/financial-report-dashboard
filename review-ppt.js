@@ -19,10 +19,10 @@
     if(!rows.length)throw new Error('请先在“导入报表”载入月报数据，再生成复盘 PPT。');
     const sum=(list,key)=>list.reduce((s,x)=>s+(Number(x[key])||0),0);
     const months=[...new Set(rows.map(x=>x.month).filter(Boolean))].sort((a,b)=>parseInt(a,10)-parseInt(b,10));
-    const byMonth=months.map(month=>{const list=rows.filter(x=>x.month===month),sale=sum(list,'sale'),net=list.reduce((s,x)=>s+(Number.isFinite(Number(x.net))?Number(x.net):rowNet(x)),0),ad=sum(list,'ad'),refund=sum(list,'refund');return{month,list,sale,net,ad,refund,qty:sum(list,'qty'),margin:sale?net/sale*100:0,adRate:sale?ad/sale*100:0,refundRate:sale?refund/sale*100:0}});
+    const byMonth=months.map(month=>{const list=rows.filter(x=>x.month===month),sale=sum(list,'sale'),net=list.reduce((s,x)=>s+(Number.isFinite(Number(x.net))?Number(x.net):rowNet(x)),0),ad=sum(list,'ad'),refund=sum(list,'refund');return{month,list,sale,net,ad,refund,qty:sum(list,'qty'),margin:sale?net/sale*100:0,adRate:list.some(x=>x.ad==null)?null:sale?ad/sale*100:0,refundRate:sale?refund/sale*100:0}});
     const sale=sum(rows,'sale'),net=rows.reduce((s,x)=>s+(Number.isFinite(Number(x.net))?Number(x.net):rowNet(x)),0),ad=sum(rows,'ad'),refund=sum(rows,'refund'),qty=sum(rows,'qty');
     const products=new Map();for(const x of rows){const key=String(x.msku||x.seller||x.custom||'未标识 SKU'),v=products.get(key)||{key,sale:0,net:0,qty:0};v.sale+=Number(x.sale)||0;v.net+=Number.isFinite(Number(x.net))?Number(x.net):rowNet(x);v.qty+=Number(x.qty)||0;products.set(key,v)}
-    return{rows,months,byMonth,sale,net,ad,refund,qty,margin:sale?net/sale*100:0,adRate:sale?ad/sale*100:0,refundRate:sale?refund/sale*100:0,products:[...products.values()].sort((a,b)=>b.sale-a.sale)};
+    return{rows,months,byMonth,sale,net,ad,refund,qty,margin:sale?net/sale*100:0,adRate:rows.some(x=>x.ad==null)?null:sale?ad/sale*100:0,refundRate:sale?refund/sale*100:0,products:[...products.values()].sort((a,b)=>b.sale-a.sale)};
   }
   function setShapeText(shape,text){
     const t=[...shape.getElementsByTagNameNS(A,'t')];if(!t.length)return;
@@ -32,8 +32,8 @@
   function issueSignals(s){
     const ordered=s.byMonth.filter(x=>x.sale>0);
     if(!ordered.length)return['月报未形成可比较的销售数据','广告占比暂无可比数据','退款率暂无可比数据'];
-    const low=[...ordered].sort((a,b)=>a.margin-b.margin)[0],highAd=[...ordered].sort((a,b)=>b.adRate-a.adRate)[0],highRf=[...ordered].sort((a,b)=>b.refundRate-a.refundRate)[0];
-    return[low.month+'净毛利率最低（'+pct(low.margin)+'）',highAd.month+'广告占比最高（'+pct(highAd.adRate)+'）',highRf.month+'退款率最高（'+pct(highRf.refundRate)+'）'];
+    const low=[...ordered].sort((a,b)=>a.margin-b.margin)[0],highAd=ordered.filter(x=>x.adRate!=null).sort((a,b)=>b.adRate-a.adRate)[0],highRf=[...ordered].sort((a,b)=>b.refundRate-a.refundRate)[0];
+    return[low.month+'净毛利率最低（'+pct(low.margin)+'）',highAd?highAd.month+'广告占比最高（'+pct(highAd.adRate)+'）':'广告占比暂无可比数据',highRf.month+'退款率最高（'+pct(highRf.refundRate)+'）'];
   }
   function contentMap(s){
     const signals=issueSignals(s),issues=[1,2,3].map((n,i)=>val('reviewIssue'+n)||signals[i]),actions=[1,2,3].map(n=>val('reviewAction'+n)||'【待补充】请填写对应行动、负责人、完成时间和验收标准');
@@ -49,7 +49,7 @@
       9:{1:'已填写战略记录 '+strategy.length+' 条；战略任务和验收结论由责任部门核实。'},
       13:{1:'个人 KPI：'+kpi+'；重点计划：'+plan},
       2:{0:'2026经营复盘与2027工作计划',16:'报告结论与填写说明',5:'已载入月份：'+monthNames+'。销售额'+money(s.sale)+'，净毛利额'+money(s.net)+'，净毛利率'+pct(s.margin)+'。',9:'八大战略仅保留业务员相关承接情况；未提供任务、里程碑与验收记录的项目标为待补充。',13:'2027计划：'+plan,17:summary},
-      4:{4:'年度经营数据',5:'覆盖月份：'+monthNames+'；报表按人民币汇总。',6:'核心结果',8:'销售额 '+money(s.sale)+'；净毛利额 '+money(s.net),10:'净毛利率 '+pct(s.margin)+'；广告占比 '+pct(s.adRate)+'；退款率 '+pct(s.refundRate),12:'未提供年度目标及上年同期基准，暂不计算达成率和同比。'},
+      4:{4:'年度经营数据',5:'覆盖月份：'+monthNames+'；报表按人民币汇总。',6:'核心结果',8:'销售额 '+money(s.sale)+'；净毛利额 '+money(s.net),10:'净毛利率 '+pct(s.margin)+'；广告占比 '+(s.adRate==null?'暂无数据':pct(s.adRate))+'；退款率 '+pct(s.refundRate),12:'未提供年度目标及上年同期基准，暂不计算达成率和同比。'},
       5:{0:'重点经营指标：月度变化与产品贡献',1:'按已载入的单月报表汇总，金额单位为人民币',4:'月报覆盖',5:monthNames+'（共'+s.months.length+'个月）',6:'月度表现',7:'净毛利率最高月',8:best?best.month+' '+pct(best.margin):'暂无',9:'净毛利率最低月',10:worst?worst.month+' '+pct(worst.margin):'暂无',11:'销售额前三产品',12:top,13:'销售额合计'+money(s.sale)+'；净毛利额合计'+money(s.net)+'；净毛利率按净毛利额÷销售额计算。'},
       6:{0:'问题与差距：数据线索及业务原因',1:'报表异常是复盘线索，原因须由业务员核实',4:'自动识别的数据线索',5:signals.join('；'),6:'业务问题与原因',8:issues[0],10:issues[1],12:issues[2]},
       7:{0:'改善行动：责任人与验收标准',1:'将已确认的原因转成可执行、可验收的动作',4:'对应问题的改善动作',5:'负责人、完成时间及验收标准请在下方行动项中补全。',6:'行动计划',8:actions[0],10:actions[1],12:actions[2]},
