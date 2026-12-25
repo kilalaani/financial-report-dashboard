@@ -28,7 +28,7 @@ function read(f){if(/^分析结果[_-]/.test(f.name))return Promise.reject(new E
  ok(parseMonthlyReport(w,f.name));
  }catch(e){no(e)}};f.name.toLowerCase().endsWith(".csv")?fr.readAsText(f):fr.readAsArrayBuffer(f)})}
 function parseMonthlyReport(w,filename) {
- const aliases={seller:["sellersku","msku","渠道sku","sku"],custom:["自定义sku"],name:["产品中文名称","产品名称","品名"],tag:["产品标签","订单标签","商品标签"],margin:["产品净毛利率","净毛利率","净利润率"],net:["产品净毛利额","产品净毛利","净毛利额","净毛利润","净毛利"],order:["订单毛利率"],sales:["销售收入","销售额","销售金额","收入"],ad:["广告费","广告花费","广告费用"],refund:["退款金额","退款额"],qty:["单件销售数量","销售数量","销量"],account:["账号","店铺"],salesPerson:["对应销售","业务员","销售人员"]};
+ const aliases={seller:["sellersku","msku","渠道sku","sku"],custom:["自定义sku"],name:["产品中文名称","产品名称","品名"],tag:["产品标签","订单标签","商品标签"],margin:["产品净毛利率","净毛利率","净利润率"],net:["产品净毛利额","产品净毛利","净毛利额","净毛利润","净毛利"],order:["订单毛利率"],sales:["销售收入","销售额","销售金额","收入"],ad:["广告费","广告花费","广告费用","站内推广","站内推广费","站内推广费用"],refund:["退款金额","退款额"],qty:["单件销售数量","销售数量","销量"],account:["账号","店铺"],salesPerson:["对应销售","业务员","销售人员"]};
  let best=[],hasHeader=false;
  for(const sn of w.SheetNames){
   const ws=w.Sheets[sn];
@@ -47,11 +47,11 @@ function parseMonthlyReport(w,filename) {
    for(const k of ["tag","margin","sales","ad","refund","qty","name","account","salesPerson","order"]){
     if(ix[k]>=0)continue;
     for(const alias of aliases[k]){
-     // “收入”仅精确匹配，避免把其他收入或占比列当作销售额。
-     if(alias==="收入")continue;
+     // “收入”和“站内推广”只匹配完整表头，避免读到其他收入、推广占比或点击量。
+     if(alias==="收入"||alias.startsWith("站内推广"))continue;
      const j=header.findIndex((v,i)=>!used.has(i)&&v.includes(alias)&&
        (k!=="qty"||!v.includes("退款")&&!v.includes("组合"))&&
-       (k!=="ad"||!/(占比|费率|退款|%)/.test(v)));
+       (k!=="ad"||!/(站外推广|占比|费率|退款|%|％)/.test(v)));
      if(j>=0){ix[k]=j;used.add(j);break}
     }
    }
